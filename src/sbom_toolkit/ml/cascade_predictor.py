@@ -38,13 +38,23 @@ except ImportError:
     NUMPY_AVAILABLE = False
 
 try:
-    from sklearn.metrics import roc_auc_score
+    from sklearn.metrics import (
+        accuracy_score,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
 
     SKLEARN_AVAILABLE = True
 except ImportError:
+    accuracy_score = None  # type: ignore[assignment]
+    confusion_matrix = None  # type: ignore[assignment]
+    f1_score = None  # type: ignore[assignment]
+    precision_score = None  # type: ignore[assignment]
+    recall_score = None  # type: ignore[assignment]
     roc_auc_score = None  # type: ignore[assignment]
-    precision_recall_curve = None  # type: ignore[assignment]
-    auc = None  # type: ignore[assignment]
     SKLEARN_AVAILABLE = False
 
 
@@ -208,6 +218,46 @@ class CascadeTrainer:
             auc_score = self._compute_auc(y, probs)
 
         return float(loss.item()), auc_score
+
+    def evaluate_threshold_metrics(
+        self, X: np.ndarray, y: np.ndarray, threshold: float = 0.5
+    ) -> dict[str, float]:
+        """Compute threshold-based classification metrics on a dataset.
+
+        Complements AUC-ROC (threshold-free) with the metrics that depend on
+        a decision cutoff: accuracy, precision, recall, and F1.
+
+        Args:
+            X: (N, 22) array of features
+            y: (N,) array of labels
+            threshold: Probability cutoff for predicting the positive class
+
+        Returns:
+            Dict with threshold, auc, accuracy, precision, recall, f1, and
+            confusion-matrix counts (tp, fp, fn, tn).
+        """
+        if not SKLEARN_AVAILABLE:
+            raise ImportError("scikit-learn required. Install: pip install scikit-learn")
+
+        self.model.eval()
+        X_t = torch.from_numpy(X).float().to(self.device)
+        with torch.no_grad():
+            probs = torch.sigmoid(self.model(X_t)).cpu().numpy()
+        preds = (probs >= threshold).astype(int)
+
+        tn, fp, fn, tp = confusion_matrix(y, preds, labels=[0, 1]).ravel()
+        return {
+            "threshold": float(threshold),
+            "auc": self._compute_auc(y, probs),
+            "accuracy": float(accuracy_score(y, preds)),
+            "precision": float(precision_score(y, preds, zero_division=0)),
+            "recall": float(recall_score(y, preds, zero_division=0)),
+            "f1": float(f1_score(y, preds, zero_division=0)),
+            "tp": float(tp),
+            "fp": float(fp),
+            "fn": float(fn),
+            "tn": float(tn),
+        }
 
     def _compute_auc(self, y_true: np.ndarray, y_pred: np.ndarray) -> float:
         """Compute AUC-ROC score."""
