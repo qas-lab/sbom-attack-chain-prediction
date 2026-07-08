@@ -243,9 +243,19 @@ def main(argv: list[str] | None = None) -> int:
         print("\n=== Test Set Evaluation ===")
 
     test_loss, test_auc = trainer.evaluate(X_test, y_test)
+    test_metrics = trainer.evaluate_threshold_metrics(X_test, y_test, threshold=0.5)
     if not args.quiet:
         print(f"  Test Loss: {test_loss:.4f}")
         print(f"  Test AUC:  {test_auc:.4f}")
+        print(f"  Threshold metrics (cutoff={test_metrics['threshold']:.2f}):")
+        print(f"    Accuracy:  {test_metrics['accuracy']:.4f}")
+        print(f"    Precision: {test_metrics['precision']:.4f}")
+        print(f"    Recall:    {test_metrics['recall']:.4f}")
+        print(f"    F1:        {test_metrics['f1']:.4f}")
+        print(
+            f"    Confusion: tp={int(test_metrics['tp'])} fp={int(test_metrics['fp'])} "
+            f"fn={int(test_metrics['fn'])} tn={int(test_metrics['tn'])}"
+        )
 
     # Save model
     output_path = Path(args.output)

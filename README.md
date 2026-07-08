@@ -193,6 +193,25 @@ uv run python -m sbom_toolkit.ml.train_cascade_predictor \
 
 Training uses BCEWithLogitsLoss with early stopping (patience=10) and AUC-ROC for validation.
 
+#### Evaluation metrics
+
+To reproduce threshold-based test metrics (accuracy, precision, recall, F1) alongside
+AUC-ROC, retrain and evaluate across multiple seeds:
+
+```bash
+# Report test metrics as mean +/- std over 5 seeds
+PYTHONHASHSEED=0 uv run python -m sbom_toolkit.ml.eval_cascade_metrics \
+    --external-chains data/external_chains \
+    --incidents supply-chain-seeds/incidents.json \
+    --cve-cache data/cve_cache \
+    --seeds 5 \
+    --json outputs/evaluations/cascade_metrics.json
+```
+
+The script retrains from scratch for each seed rather than loading a checkpoint, which
+guarantees the reported metrics come from a held-out test split. `PYTHONHASHSEED=0`
+makes negative-pair sampling bit-exact across runs.
+
 #### Inference
 
 ```python
